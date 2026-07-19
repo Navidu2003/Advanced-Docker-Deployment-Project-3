@@ -1,0 +1,17 @@
+# Environment
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+
+# Docker volumes if bind-mounted locally
+data/
+*.log
+config.bat

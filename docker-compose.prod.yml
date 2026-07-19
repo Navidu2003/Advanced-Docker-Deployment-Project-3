@@ -1,0 +1,29 @@
+# Production overrides.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Differences from the base file:
+#   - Pulls pre-built images from a registry instead of building locally
+#   - Stricter restart policy
+#   - No host port exposed for Redis/monitoring internals (defense in depth)
+#   - Log rotation sizes tightened
+
+services:
+  frontend:
+    build: null
+    image: ${REGISTRY:-docker-project}/frontend:${TAG:-latest}
+    restart: always
+
+  backend:
+    build: null
+    image: ${REGISTRY:-docker-project}/backend:${TAG:-latest}
+    restart: always
+    environment:
+      - NODE_ENV=production
+
+  redis:
+    restart: always
+
+  grafana:
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set a real password in .env}

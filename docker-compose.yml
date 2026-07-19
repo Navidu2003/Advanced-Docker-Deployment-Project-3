@@ -1,0 +1,148 @@
+# =====================================================================
+# Advanced Docker Deployment Project
+# ---------------------------------------------------------------------
+# Core app tier (always started):
+#   frontend (Nginx)  -->  backend (Node.js)  -->  redis
+#
+# Monitoring tier (started with `--profile monitoring`):
+#   prometheus, cadvisor, node-exporter, grafana
+# =====================================================================
+
+services:
+  # -------------------- Frontend / Reverse Proxy --------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: app/frontend/Dockerfile
+    image: docker-project/frontend:latest
+    container_name: dp-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ------------------------- Backend API ------------------------
+  backend:
+    build:
+      context: ./app/backend
+      dockerfile: Dockerfile
+    image: docker-project/backend:latest
+    container_name: dp-backend
+    environment:
+      - PORT=3000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - NODE_ENV=production
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ----------------------------- Redis -----------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: dp-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - app-net
+
+  # ============================ MONITORING ============================
+  # Start with: docker compose --profile monitoring up -d
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: dp-prometheus
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - app-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: dp-cadvisor
+    profiles: ["monitoring"]
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    restart: unless-stopped
+    networks:
+      - app-net
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: dp-node-exporter
+    profiles: ["monitoring"]
+    ports:
+      - "9100:9100"
+    restart: unless-stopped
+    networks:
+      - app-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: dp-grafana
+    profiles: ["monitoring"]
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    driver: bridge
+
+volumes:
+  redis-data:
+  prometheus-data:
+  grafana-data:

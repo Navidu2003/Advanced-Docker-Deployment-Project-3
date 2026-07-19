@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docker Deployment Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Advanced Docker Deployment</h1>
+      <p class="subtitle">Nginx &rarr; Node.js API &rarr; Redis, orchestrated with Docker Compose</p>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Container Status</h2>
+        <div id="status" class="mono">Loading…</div>
+      </div>
+
+      <div class="card">
+        <h2>Host Info</h2>
+        <div id="info" class="mono">Loading…</div>
+      </div>
+
+      <div class="card">
+        <h2>API Health</h2>
+        <div id="health" class="mono">Loading…</div>
+      </div>
+    </section>
+
+    <footer>
+      <p>Refreshes every 5s &middot; Served by Nginx &middot; API proxied at <code>/api</code></p>
+      <p><a href="http://localhost:3001" target="_blank" rel="noopener">Grafana Monitoring →</a></p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

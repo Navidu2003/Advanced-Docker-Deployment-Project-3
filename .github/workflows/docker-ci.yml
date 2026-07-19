@@ -1,0 +1,60 @@
+name: Docker CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app/backend
+          push: false
+          tags: docker-project/backend:ci
+          load: true
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./app/frontend/Dockerfile
+          push: false
+          tags: docker-project/frontend:ci
+          load: true
+
+      - name: Validate docker-compose config
+        run: docker compose config
+
+      - name: Boot the stack and check health
+        run: |
+          docker compose up -d
+          echo "Waiting for containers to become healthy..."
+          for i in $(seq 1 20); do
+            if [ "$(docker inspect --format='{{.State.Health.Status}}' dp-backend)" = "healthy" ] && \
+               [ "$(docker inspect --format='{{.State.Health.Status}}' dp-frontend)" = "healthy" ]; then
+              echo "Stack is healthy."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Containers did not become healthy in time."
+          docker compose logs
+          exit 1
+
+      - name: Smoke test the API
+        run: curl -fsS http://localhost:8080/api/health
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

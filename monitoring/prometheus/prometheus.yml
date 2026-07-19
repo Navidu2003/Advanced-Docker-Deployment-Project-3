@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  # The backend app's own /metrics endpoint (prom-client)
+  - job_name: "backend"
+    static_configs:
+      - targets: ["backend:3000"]
+    metrics_path: /metrics
+
+  # cAdvisor: per-container CPU/memory/network/disk metrics for every
+  # container running on the host (this is the "monitor container health"
+  # requirement, at the infrastructure level rather than app level).
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # node-exporter: host-level metrics (CPU, memory, disk, load)
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Prometheus scraping itself
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
